@@ -1,0 +1,89 @@
+library(tidyverse)
+library(summarytools)
+library(gridExtra)  # ✅ used instead of patchwork
+
+
+students <- tibble(
+  Student_ID = 1:25,
+  Name = c("Ujjwal","Chaitanya","Pankaj","Ayush","Akshit","Harshita","Dhriti","Arvind","Aditi","Sachin",
+           "Harsh","Abhimanyu","Karan","Shivin","Kareena","Aadhya","Sumit","Vanish","Isha","Anmol",
+           "Hardik","Jyoti","Ranbir","Juhi","Nidhi"),
+  Gender = c("M","M","M","M","M","F","F","M","F","M",
+             "M","M","M","F","F","M","M","F","M","M",
+             "F","M","F","F","F"),
+  Math = c(78,85,62,90,55,73,88,95,67,80,67,94,78,85,75,77,78,87,98,99,71,97,93,75,88),
+  Science = c(82,78,60,88,50,70,90,92,65,85,98,89,88,97,96,92,95,96,94,92,93,91,90,89,75),
+  English = c(75,80,70,85,60,72,84,90,68,78,97,95,93,87,83,82,81,89,91,92,96,92,97,93,98),
+  Attendance = c(90,85,80,95,70,88,92,98,75,89,97,95,86,84,87,82,75,77,97,79,95,99,91,90,88)
+)
+
+
+write_csv(students, "students.csv")
+student_data <- read_csv("students.csv")
+
+
+student_data <- student_data %>%
+  rowwise() %>%
+  mutate(
+    Average_Marks = mean(c(Math, Science, English)),
+    Performance_Index = case_when(
+      Average_Marks >= 85 ~ "Excellent",
+      Average_Marks >= 70 ~ "Good",
+      Average_Marks >= 50 ~ "Average",
+      TRUE ~ "Poor"
+    )
+  )
+
+
+student_data_long <- student_data %>%
+  select(Student_ID, Math, Science, English) %>%
+  pivot_longer(cols = c(Math, Science, English),
+               names_to = "Subject",
+               values_to = "Marks")
+
+subject_avg <- student_data_long %>%
+  group_by(Subject) %>%
+  summarise(Average = mean(Marks))
+
+performance_dist <- student_data %>% count(Performance_Index)
+
+
+#  Histogram — Average Marks
+p1 <- ggplot(student_data, aes(x = Average_Marks)) +
+  geom_histogram(binwidth = 5, fill = "skyblue", color = "black") +
+  labs(title = "Distribution of Average Marks", x = "Average Marks", y = "Count") +
+  theme_minimal()
+
+#  Bar Chart — Performance Count
+p2 <- ggplot(student_data, aes(x = Performance_Index, fill = Performance_Index)) +
+  geom_bar() +
+  labs(title = "Performance Category Count", x = "Performance", y = "Students") +
+  theme_minimal()
+
+#  Boxplot — By Gender
+p3 <- ggplot(student_data, aes(x = Gender, y = Average_Marks, fill = Gender)) +
+  geom_boxplot() +
+  labs(title = "Average Marks by Gender", x = "Gender", y = "Average Marks") +
+  theme_minimal()
+
+#  Subject Average — Column Plot
+p4 <- ggplot(subject_avg, aes(x = Subject, y = Average, fill = Subject)) +
+  geom_col() +
+  labs(title = "Average Marks by Subject", x = "Subject", y = "Average Marks") +
+  theme_minimal()
+
+#  Pie Chart — Performance Distribution
+p5 <- ggplot(performance_dist, aes(x = "", y = n, fill = Performance_Index)) +
+  geom_col(width = 1) +
+  coord_polar("y") +
+  labs(title = "Performance Distribution (Pie Chart)") +
+  theme_void()
+
+#  Scatter Plot — Attendance vs Marks
+p6 <- ggplot(student_data, aes(x = Attendance, y = Average_Marks, color = Gender)) +
+  geom_point(size = 3) +
+  labs(title = "Attendance vs Average Marks", x = "Attendance (%)", y = "Average Marks") +
+  theme_minimal()
+
+  
+grid.arrange(p1, p2, p3, p4, p5, p6, ncol = 3)
